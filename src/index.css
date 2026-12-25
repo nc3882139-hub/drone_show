@@ -38,10 +38,6 @@
   --shadow-md: 0 4px 10px rgba(0, 0, 0, 0.2);
 }
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
-
 * { box-sizing: border-box; }
 body { margin: 0; background: #08080d; color: #ededf5; font-family: Inter, system-ui, sans-serif; }
 .dotverse-shell { height: 100vh; display: grid; grid-template-rows: 64px 1fr 54px; background: #08080d; }

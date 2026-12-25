@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import * as THREE from 'three'
-import { ParticleEngine } from '../engine/ParticleEngine'
+import type { ParticleEngine } from '../engine/ParticleEngine'
 import { loadImageAsData, sampleParticlesFromLuminance } from '../engine/imageProcessor'
 import { useStore } from '../store'
 
@@ -17,46 +16,56 @@ export default function Workspace() {
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x080812)
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100)
-    camera.position.z = 4
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-    const quality = useStore.getState().quality
-    const pixelRatio = quality === 'ULTRA' ? 2 : quality === 'BALANCED' ? 1.75 : 1.25
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio))
-    const engine = new ParticleEngine(scene, camera, {
-      width: 800, height: 600, pixelRatio: 1, maxParticles: 12000,
-      quality: 'BALANCED', depthEnabled: false, depthAmount: 0.5,
-      animationPreset: 'ASSEMBLE', animationSpeed: 1, particleSize: 1,
-      particleDensity: 1, glowIntensity: 1, customColor: '#ffffff',
-      visualPreset: 'CLASSIC_WHITE', cameraDistance: 4, cameraRotation: 0
-    }, renderer)
-    engineRef.current = engine
-
-    const resize = () => {
-      const rect = canvas.getBoundingClientRect()
-      renderer.setSize(rect.width, rect.height, false)
-      camera.aspect = rect.width / Math.max(1, rect.height)
-      camera.updateProjectionMatrix()
-    }
-    resize()
-    window.addEventListener('resize', resize)
-
+    let cancelled = false
     let frame = 0
-    let previous = performance.now()
-    const animate = (now: number) => {
-      const delta = Math.min(0.05, (now - previous) / 1000)
-      previous = now
-      engine.update(delta)
+    let cleanup = () => {}
+    void Promise.all([import('three'), import('../engine/ParticleEngine')]).then(([THREE, engineModule]) => {
+      if (cancelled) return
+      const scene = new THREE.Scene()
+      scene.background = new THREE.Color(0x080812)
+      const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100)
+      camera.position.z = 4
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+      const quality = useStore.getState().quality
+      const pixelRatio = quality === 'ULTRA' ? 2 : quality === 'BALANCED' ? 1.75 : 1.25
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, pixelRatio))
+      const engine = new engineModule.ParticleEngine(scene, camera, {
+        width: 800, height: 600, pixelRatio: 1, maxParticles: 12000,
+        quality: 'BALANCED', depthEnabled: false, depthAmount: 0.5,
+        animationPreset: 'ASSEMBLE', animationSpeed: 1, particleSize: 1,
+        particleDensity: 1, glowIntensity: 1, customColor: '#ffffff',
+        visualPreset: 'CLASSIC_WHITE', cameraDistance: 4, cameraRotation: 0
+      }, renderer)
+      engineRef.current = engine
+
+      const resize = () => {
+        const rect = canvas.getBoundingClientRect()
+        renderer.setSize(rect.width, rect.height, false)
+        camera.aspect = rect.width / Math.max(1, rect.height)
+        camera.updateProjectionMatrix()
+      }
+      resize()
+      window.addEventListener('resize', resize)
+
+      let previous = performance.now()
+      const animate = (now: number) => {
+        const delta = Math.min(0.05, (now - previous) / 1000)
+        previous = now
+        engine.update(delta)
+        frame = requestAnimationFrame(animate)
+      }
       frame = requestAnimationFrame(animate)
-    }
-    frame = requestAnimationFrame(animate)
+      cleanup = () => {
+        cancelAnimationFrame(frame)
+        window.removeEventListener('resize', resize)
+        engine.dispose()
+        renderer.dispose()
+        engineRef.current = null
+      }
+    })
     return () => {
-      cancelAnimationFrame(frame)
-      window.removeEventListener('resize', resize)
-      engine.dispose()
-      renderer.dispose()
+      cancelled = true
+      cleanup()
     }
   }, [])
 

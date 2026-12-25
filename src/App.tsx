@@ -1,5 +1,6 @@
-import { useEffect } from 'react'
-import Workspace from './components/Workspace'
+import { lazy, Suspense, useEffect } from 'react'
+
+const Workspace = lazy(() => import('./components/Workspace'))
 
 export default function App() {
   // Initialize the app
@@ -10,7 +11,9 @@ export default function App() {
 
   return (
     <section className="min-h-screen bg-dark bg-gradient">
-      <Workspace />
+      <Suspense fallback={<div className="dotverse-loading">Loading studio…</div>}>
+        <Workspace />
+      </Suspense>
     </section>
   )
 }
