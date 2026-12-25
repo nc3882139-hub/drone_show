@@ -135,8 +135,10 @@ export default function Workspace() {
       const link = document.createElement('a')
       link.href = URL.createObjectURL(blob)
       link.download = 'dotverse-portrait.png'
+      document.body.appendChild(link)
       link.click()
-      URL.revokeObjectURL(link.href)
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000)
     }, 'image/png')
   }
 
